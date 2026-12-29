@@ -1,0 +1,19 @@
+{
+  "required_scanners": [
+    "Example App Scanner",
+    "Example IaC Scanner"
+  ],
+  "block_at": "error",
+  "exceptions": [
+    {
+      "scanner": "Example IaC Scanner",
+      "rule": "IAC-022",
+      "path": "infra/audit.tf",
+      "identity": "hash:demo-log",
+      "owner": "Platform Security",
+      "ticket": "SEC-42",
+      "reason": "Retention change is tracked for the next maintenance window.",
+      "expires": "2027-01-15"
+    }
+  ]
+}
