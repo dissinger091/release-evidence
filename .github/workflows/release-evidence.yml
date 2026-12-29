@@ -1,0 +1,54 @@
+name: Release security evidence
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  policy-demo:
+    name: Test policy and publish sample evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run regression tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Verify the blocked candidate and remediated release
+        shell: bash
+        run: |
+          status=0
+          python3 release_gate.py --baseline examples/baseline.sarif \
+            --current examples/candidate.sarif --policy examples/policy.json \
+            --as-of 2027-01-01 --out out/candidate || status=$?
+          if [[ "$status" -ne 1 ]]; then
+            echo "Expected a policy block (exit 1), got $status" >&2
+            exit 1
+          fi
+          python3 release_gate.py --baseline examples/baseline.sarif \
+            --current examples/remediated.sarif --policy examples/policy.json \
+            --as-of 2027-01-01 --out out/remediated
+      - name: Add evidence to Actions summary
+        if: always()
+        shell: bash
+        run: |
+          for report in out/candidate/summary.md out/remediated/summary.md; do
+            if [[ -f "$report" ]]; then
+              cat "$report" >> "$GITHUB_STEP_SUMMARY"
+              printf '\n' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+      - name: Retain candidate and release evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-security-evidence
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 7
